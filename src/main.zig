@@ -179,9 +179,9 @@ pub fn main(init: process.Init) !void {
         const max_prog_name_len = 50;
         const prog_name = blk: {
             if (command.raw_cmd.len > max_prog_name_len) {
-                break :blk try std.fmt.allocPrint(arena, "'{s}...'", .{command.raw_cmd[0 .. max_prog_name_len - 3]});
+                break :blk try arena.print("'{s}...'", .{command.raw_cmd[0 .. max_prog_name_len - 3]});
             }
-            break :blk try std.fmt.allocPrint(arena, "'{s}'", .{command.raw_cmd});
+            break :blk try arena.print("'{s}'", .{command.raw_cmd});
         };
         _ = prog_name;
 
@@ -197,7 +197,7 @@ pub fn main(init: process.Init) !void {
             for (perf_measurements, &perf_fds) |measurement, *perf_fd| {
                 var attr: std.os.linux.perf_event_attr = .{
                     .type = PERF.TYPE.HARDWARE,
-                    .config = @intFromEnum(measurement.config),
+                    .config = @backingInt(measurement.config),
                     .flags = .{
                         .disabled = true,
                         .exclude_kernel = true,
@@ -305,7 +305,7 @@ pub fn main(init: process.Init) !void {
                 bar.estimate = est_total: {
                     const cur_samples: u64 = sample_index + 1;
                     const ns_per_sample: u64 = @intCast(@divTrunc((first_start.untilNow(io, .awake).toNanoseconds()), cur_samples));
-                    const estimate = std.math.divCeil(u64, max_nano_seconds, ns_per_sample) catch unreachable;
+                    const estimate = @divCeil(max_nano_seconds, ns_per_sample);
                     break :est_total @intCast(@min(MAX_SAMPLES, @max(cur_samples, estimate, min_samples)));
                 };
                 bar.current += 1;
@@ -380,13 +380,13 @@ pub fn main(init: process.Init) !void {
 
             try stdout_w.writeAll("\n");
 
-            inline for (@typeInfo(Command.Measurements).@"struct".fields) |field| {
-                const measurement = @field(command.measurements, field.name);
+            inline for (@typeInfo(Command.Measurements).@"struct".field_names) |field_name| {
+                const measurement = @field(command.measurements, field_name);
                 const first_measurement = if (command_n == 1)
                     null
                 else
-                    @field(commands.items[0].measurements, field.name);
-                try printMeasurement(terminal, measurement, field.name, first_measurement, commands.items.len);
+                    @field(commands.items[0].measurements, field_name);
+                try printMeasurement(terminal, measurement, field_name, first_measurement, commands.items.len);
             }
 
             try stdout_w.flush(); // 💩
